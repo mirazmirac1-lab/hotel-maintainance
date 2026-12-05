@@ -95,4 +95,6 @@ The test cases TC1 to TC17 are in the M4 document. Run them against the live lin
 
 ## AI use declaration
 
-AI assistance (Claude) was used to draft the code and this README. The team reviewed, ran and is able to explain every part.
+Claude was used to help draft the starter code, the project
+structure and the README. The group had reviewed the code, ran it locally and on
+Railway, and changed these:- the UI text and the default priorities. The tests in the M4 document were run by [NAME/ROLE].
