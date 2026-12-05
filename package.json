@@ -1,0 +1,10 @@
+{
+  "name": "hostel-maintenance-requests",
+  "version": "1.0.0",
+  "description": "Group 9 prototype: report a fault and assign a technician (layered web app with Factory pattern)",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.19.2", "multer": "^1.4.5-lts.1" }
+}

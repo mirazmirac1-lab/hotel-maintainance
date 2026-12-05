@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hostel Maintenance Requests</title>
+<style>
+:root{--bg:#f5f6f3;--card:#fff;--fg:#1c2b2b;--mut:#5b6b6b;--line:#d6dcd8;--acc:#0f6b6b;--accfg:#fff;--bad:#b3261e;--ok:#1b6e3c;--warn:#8a5a00;--chip:#e7efed}
+@media (prefers-color-scheme:dark){:root{--bg:#121a1a;--card:#1b2626;--fg:#e8efed;--mut:#9bb0ad;--line:#324343;--acc:#5fc3bd;--accfg:#08201f;--bad:#ff8a80;--ok:#7fd69b;--warn:#f0c060;--chip:#243535}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.45rem;margin:.2rem 0}h2{font-size:1.1rem;margin:1.2rem 0 .5rem}
+.sub,.meta,.hint{color:var(--mut);font-size:.92rem}.sub{margin:0 0 12px}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{flex:1;min-height:48px;border:2px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-weight:700;border-radius:10px}
+.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+label{display:block;font-weight:700;margin:10px 0 4px}
+input,select,textarea{width:100%;min-height:48px;font:inherit;color:var(--fg);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px}
+textarea{min-height:96px}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{min-height:48px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:var(--accfg);font:inherit;font-weight:700;margin-top:12px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--fg);border:2px solid var(--line);margin-top:8px}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-weight:700;background:var(--chip)}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ref{font-weight:700}
+.b{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--chip);font-size:.85rem;font-weight:700;margin-left:4px}
+.p-Urgent{color:var(--bad)}.p-Medium{color:var(--warn)}.p-Low,.s-Completed{color:var(--ok)}.s-Assigned,.s-Inprogress{color:var(--acc)}.s-Cancelled{color:var(--mut)}
+.empty{color:var(--mut);padding:8px 0}.log{font-size:.9rem;color:var(--mut);margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Hostel Maintenance Requests</h1>
+<p class="sub">Group 9 prototype. Use cases UC2 Report fault and UC7 Assign technician, with status tracking. Switch role to follow a report from start to finish.</p>
+<div class="tabs" id="tabs"></div>
+<div id="msg" role="status"></div>
+<div id="view"></div>
+<h2>Notification log (simulated)</h2>
+<ul class="log" id="log"></ul>
+<button class="btn alt" id="reset">Reset demo data</button>
+</div>
+<script>
+let role='Resident',draft={category:'',description:'',block:'Block B',room:'12'},flash=null,filter='All',techView=1,reports=[],notes=[],TECHS=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=s=>s.replace(' ','');
+const tname=id=>{const t=TECHS.find(x=>x.id===id);return t?t.name+' ('+t.cat+')':'Not assigned';};
+async function api(url,opt){let r;try{r=await fetch(url,opt);}catch(e){throw new Error('Cannot reach the server. Check your connection.');}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j;}
+const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+async function refresh(){try{reports=await api('/api/reports');notes=await api('/api/notifications');}catch(e){flash={ok:false,t:e.message};}render();}
+function item(r,extra){return `<div class="box"><div class="top"><span class="ref">${r.id} · ${esc(r.category)}</span><span><span class="b s-${cls(r.status)}">${r.status}</span><span class="b p-${r.priority}">${r.priority}</span></span></div>
+<div>${esc(r.description)}</div><div class="meta">${esc(r.block)}, room ${esc(r.room)} · <a href="${r.photo.url}" target="_blank" rel="noopener">photo</a> (${r.photo.sizeKB} KB) · ${new Date(r.created).toLocaleString('en-GB')}</div>
+<div class="meta">Technician: ${tname(r.techId)}${r.note?' · Note: '+esc(r.note):''}</div>${extra||''}</div>`;}
+function resident(){
+ const cats=['Plumbing','Electrical','Carpentry','General'];
+ const mine=reports.map(r=>item(r,r.status==='Submitted'?`<button class="btn alt" data-cancel="${r.id}">Cancel report</button>`:'')).join('')||'<div class="empty">No reports yet. Report your first fault above.</div>';
+ return `<div class="box"><h2 style="margin-top:0">Report a fault</h2>
+<label for="cat">Category</label><select id="cat"><option value="">Choose a category</option>${cats.map(c=>`<option ${draft.category===c?'selected':''}>${c}</option>`).join('')}</select>
+<label for="desc">What is wrong?</label><textarea id="desc" placeholder="Example: the tap in the shared bathroom leaks all night">${esc(draft.description)}</textarea>
+<div class="row"><div><label for="blk">Block</label><input id="blk" value="${esc(draft.block)}"></div><div><label for="room">Room</label><input id="room" value="${esc(draft.room)}"></div></div>
+<label for="photo">Photo of the fault (up to 5 MB)</label><input id="photo" type="file" accept="image/*">
+<button class="btn" id="send">Send report</button></div><h2>My reports</h2>${mine}`;}
+function warden(){
+ const sts=['All','Submitted','Assigned','In progress','Completed','Cancelled'];
+ const rows=reports.filter(r=>filter==='All'||r.status===filter).map(r=>{let x='';
+  if(r.status==='Submitted'){const m=TECHS.filter(t=>t.cat===r.techCategory);
+   x=m.length?`<label for="t-${r.id}">Technician</label><select id="t-${r.id}">${m.map(t=>`<option value="${t.id}">${t.name} (${t.cat})</option>`).join('')}</select>
+<label for="p-${r.id}">Priority</label><select id="p-${r.id}">${['Low','Medium','Urgent'].map(p=>`<option ${p===r.priority?'selected':''}>${p}</option>`).join('')}</select>
+<button class="btn" data-assign="${r.id}">Assign technician</button>`:'<div class="msg err">No technician matches this category.</div>';}
+  return item(r,x);}).join('')||'<div class="empty">No reports match this filter.</div>';
+ return `<label for="flt">Show reports</label><select id="flt">${sts.map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select><h2>Reports</h2>${rows}`;}
+function tech(){
+ const rows=reports.filter(r=>r.techId===techView&&r.status!=='Cancelled').map(r=>{let x='';
+  if(r.status==='Assigned')x=`<button class="btn" data-upd="${r.id}|In progress">Start work</button>`;
+  if(r.status==='In progress')x=`<label for="n-${r.id}">Note (optional)</label><input id="n-${r.id}"><button class="btn" data-upd="${r.id}|Completed">Mark completed</button>`;
+  return item(r,x);}).join('')||'<div class="empty">No jobs assigned to you yet.</div>';
+ return `<label for="who">I am</label><select id="who">${TECHS.map(t=>`<option value="${t.id}" ${t.id===techView?'selected':''}>${t.name} (${t.cat})</option>`).join('')}</select><h2>My jobs</h2>${rows}`;}
+function render(){
+ $('#tabs').innerHTML=['Resident','Warden','Technician'].map(r=>`<button aria-pressed="${r===role}" data-role="${r}">${r}</button>`).join('');
+ $('#msg').innerHTML=flash?`<div class="msg ${flash.ok?'ok':'err'}">${esc(flash.t)}</div>`:'';
+ $('#view').innerHTML=role==='Resident'?resident():role==='Warden'?warden():tech();
+ $('#log').innerHTML=notes.map(l=>`<li>${esc(l)}</li>`).join('')||'<li>No messages yet.</li>';}
+async function run(fn,okText){try{await fn();flash={ok:true,t:okText};}catch(e){flash={ok:false,t:e.message};}await refresh();}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.role){role=b.dataset.role;flash=null;render();}
+ else if(b.id==='send'){draft={category:$('#cat').value,description:$('#desc').value.trim(),block:$('#blk').value.trim(),room:$('#room').value.trim()};
+  const fd=new FormData();Object.entries(draft).forEach(([k,v])=>fd.append(k,v));const f=$('#photo').files[0];if(f)fd.append('photo',f);
+  try{const r=await api('/api/reports',{method:'POST',body:fd});draft={category:'',description:'',block:draft.block,room:draft.room};flash={ok:true,t:'Report sent. Your reference number is '+r.id+'.'};}catch(err){flash={ok:false,t:err.message};}
+  await refresh();}
+ else if(b.dataset.cancel)run(()=>post('/api/reports/'+b.dataset.cancel+'/cancel'),'Report cancelled.');
+ else if(b.dataset.assign){const id=b.dataset.assign;run(()=>post('/api/reports/'+id+'/assign',{techId:$('#t-'+id).value,priority:$('#p-'+id).value}),'Technician assigned to '+id+'.');}
+ else if(b.dataset.upd){const [id,st]=b.dataset.upd.split('|'),n=$('#n-'+id);run(()=>post('/api/reports/'+id+'/status',{status:st,note:n?n.value:''}),'Status changed to '+st+'.');}
+ else if(b.id==='reset')run(()=>post('/api/reset'),'Demo data cleared.');});
+document.addEventListener('change',e=>{if(e.target.id==='flt'){filter=e.target.value;render();}if(e.target.id==='who'){techView=+e.target.value;render();}});
+(async()=>{try{TECHS=await api('/api/techs');}catch(e){flash={ok:false,t:e.message};}await refresh();})();
+</script>
+</body>
+</html>
