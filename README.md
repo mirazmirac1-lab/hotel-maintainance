@@ -4,8 +4,8 @@
 **Project:** P3 Hostel maintenance requests | **Track A:** Scrum, layered web application, Factory pattern
 **Group:** 9
 
-**Live prototype:** `PASTE-YOUR-RAILWAY-URL-HERE`
-**Repository:** `PASTE-YOUR-GITHUB-URL-HERE`
+**Live prototype:** https://hotel-maintainance.netlify.app
+**Repository:** https://github.com/mirazmirac1-lab/hotel-maintainance
 
 ## What this is
 
